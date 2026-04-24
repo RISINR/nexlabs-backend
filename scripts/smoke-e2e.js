@@ -1,6 +1,9 @@
 require('dotenv').config();
 
-const API_BASE = process.env.API_BASE || 'http://localhost:5000/api';
+const rawApiBase = process.env.API_BASE || process.env.VITE_API_URL || '';
+const API_BASE = rawApiBase.replace(/\/$/, '').endsWith('/api')
+  ? rawApiBase.replace(/\/$/, '')
+  : `${rawApiBase.replace(/\/$/, '')}/api`;
 
 const ACCOUNTS = {
   sarah: { email: 'sarah@student.ac.th', password: 'Student123!' },

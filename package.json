@@ -10,6 +10,8 @@
     "seed:check": "node scripts/check-seed-state.js",
     "seed:cleanup:e2e": "node scripts/cleanup-seed-e2e.js",
     "smoke:e2e": "node scripts/smoke-e2e.js",
+    "health:university": "node scripts/check-university-endpoints.js",
+    "health:university:prod": "node scripts/check-university-endpoints.js --base=https://nexlabs-api.onrender.com",
     "migrate:resume-names": "node scripts/migrate-resume-name-fields.js",
     "migrate:ai-cache-metadata": "node scripts/backfill-ai-cache-metadata.js",
     "migrate:ai-cache-metadata:dry-run": "node scripts/backfill-ai-cache-metadata.js --dry-run",
