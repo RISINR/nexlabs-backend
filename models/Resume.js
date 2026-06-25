@@ -44,9 +44,17 @@ const ExperienceSchema = new mongoose.Schema({
   startDate: { type: String, default: '' },
   endDate: { type: String, default: '' },
   situation: { type: String, default: '' },
+  task: { type: String, default: '' },
   action: { type: String, default: '' },
   result: { type: String, default: '' },
-  skills: [{ type: String }]
+  skills: [{ type: String }],
+  aiPolished: { type: Boolean, default: false },
+  starQualityScore: { type: Number, default: undefined },
+  starValidatedAt: { type: String, default: '' },
+  employmentType: { type: String, enum: ['full-time', 'internship', 'part-time'], default: undefined },
+  projectUrl: { type: String, default: '' },
+  award: { type: String, enum: ['winner', 'runner-up', 'finalist', 'participant', 'special'], default: undefined },
+  activityType: { type: String, enum: ['tech-camp', 'volunteer', 'leadership', 'social-impact', 'other'], default: undefined }
 }, { _id: false });
 
 const ProfessionalSummarySchema = new mongoose.Schema({
@@ -56,7 +64,9 @@ const ProfessionalSummarySchema = new mongoose.Schema({
   goal: { type: String, default: '' },
   description: { type: String, default: '' },
   aiGenerated: { type: Boolean, default: false },
-  aiGeneratedAt: { type: Date, default: null }
+  aiGeneratedAt: { type: Date, default: null },
+  summaryQualityScore: { type: Number, default: undefined },
+  summaryValidatedAt: { type: String, default: '' }
 }, { _id: false });
 
 const CertificationSchema = new mongoose.Schema({

@@ -1,0 +1,62 @@
+{
+  "meta": {
+    "version": "1.0",
+    "evidenceCap": 6,
+    "jobMatchBlend": { "readinessWeight": 0.7, "roleFitWeight": 0.3 }
+  },
+  "default": {
+    "weights": {
+      "required": 0.50,
+      "optional": 0.15,
+      "evidence": 0.20,
+      "star": 0.10,
+      "domain": 0.05
+    },
+    "penaltyConfig": {
+      "maxPenalty": 10,
+      "perCriticalMissing": 4,
+      "seniorityMismatch": 5,
+      "keywordStuffingPenalty": 2,
+      "minEvidenceForNoPenalty": 1
+    },
+    "starWeights": { "actionVerb": 1, "resultWord": 1, "numericMetric": 2 }
+  },
+  "groups": {
+    "developer": {
+      "roles": ["Frontend Developer","Backend Developer","Full-stack Developer","Mobile Developer"],
+      "weights": { "required": 0.55, "optional": 0.15, "evidence": 0.20, "star": 0.07, "domain": 0.03 }
+    },
+    "data": {
+      "roles": ["Data Scientist","Data Analyst"],
+      "weights": { "required": 0.45, "optional": 0.10, "evidence": 0.25, "star": 0.12, "domain": 0.08 }
+    },
+    "devops_cloud_security": {
+      "roles": ["DevOps Engineer","Cloud Engineer","Security Engineer"],
+      "weights": { "required": 0.50, "optional": 0.10, "evidence": 0.20, "star": 0.10, "domain": 0.10 }
+    },
+    "product_ba": {
+      "roles": ["Product Manager","Business Analyst"],
+      "weights": { "required": 0.35, "optional": 0.10, "evidence": 0.20, "star": 0.25, "domain": 0.10 }
+    },
+    "design": {
+      "roles": ["UI/UX Designer"],
+      "weights": { "required": 0.30, "optional": 0.15, "evidence": 0.25, "star": 0.20, "domain": 0.10 }
+    },
+    "qa": {
+      "roles": ["QA Engineer"],
+      "weights": { "required": 0.45, "optional": 0.20, "evidence": 0.20, "star": 0.10, "domain": 0.05 }
+    },
+    "architecture_senior": {
+      "roles": ["Solution Architect"],
+      "weights": { "required": 0.50, "optional": 0.10, "evidence": 0.20, "star": 0.10, "domain": 0.10 }
+    },
+    "technical_writer": {
+      "roles": ["Technical Writer"],
+      "weights": { "required": 0.35, "optional": 0.20, "evidence": 0.20, "star": 0.15, "domain": 0.10 }
+    },
+    "hr_marketing": {
+      "roles": ["HR Specialist","Digital Marketing Specialist"],
+      "weights": { "required": 0.30, "optional": 0.20, "evidence": 0.20, "star": 0.20, "domain": 0.10 }
+    }
+  }
+}

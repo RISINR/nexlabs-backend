@@ -34,6 +34,12 @@ const ResumeAnalysisSchema = new mongoose.Schema({
         ref: 'User',
         default: null
     },
+    resumeId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Resume',
+        default: null,
+        index: true
+    },
     fileName: {
         type: String,
         default: ''

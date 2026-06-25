@@ -33,6 +33,10 @@ const UserSchema = new mongoose.Schema({
         type: Boolean,
         default: false
     },
+    leaderboardOptIn: {
+        type: Boolean,
+        default: false
+    },
     firstName: {
         type: String,
         default: ''

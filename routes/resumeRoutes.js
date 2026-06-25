@@ -12,6 +12,9 @@ const {
 const SOCIAL_PLATFORMS = ['linkedin', 'github', 'portfolio', 'behance', 'dribbble', 'other'];
 const PHOTO_FRAME_SHAPES = ['square', 'rounded', 'circle', 'none'];
 const EXPERIENCE_TYPES = ['project', 'work', 'camp', 'competition'];
+const EMPLOYMENT_TYPES = ['full-time', 'internship', 'part-time'];
+const AWARD_TYPES = ['winner', 'runner-up', 'finalist', 'participant', 'special'];
+const ACTIVITY_TYPES = ['tech-camp', 'volunteer', 'leadership', 'social-impact', 'other'];
 
 const hasText = (value) => typeof value === 'string' && value.trim().length > 0;
 
@@ -128,6 +131,11 @@ const sanitizeExperiences = (experiences) => {
     const type = asTrimmedString(exp?.type);
     const id = asTrimmedString(exp?.id) || `${Date.now()}_${index}`;
 
+    const starQualityScore = Number(exp?.starQualityScore);
+    const employmentType = asTrimmedString(exp?.employmentType);
+    const award = asTrimmedString(exp?.award);
+    const activityType = asTrimmedString(exp?.activityType);
+
     return {
       id,
       type: EXPERIENCE_TYPES.includes(type) ? type : 'work',
@@ -137,11 +145,21 @@ const sanitizeExperiences = (experiences) => {
       startDate: typeof exp?.startDate === 'string' ? exp.startDate : '',
       endDate: typeof exp?.endDate === 'string' ? exp.endDate : '',
       situation: typeof exp?.situation === 'string' ? exp.situation : '',
+      task: typeof exp?.task === 'string' ? exp.task : '',
       action: typeof exp?.action === 'string' ? exp.action : '',
       result: typeof exp?.result === 'string' ? exp.result : '',
       skills: Array.isArray(exp?.skills)
         ? exp.skills.filter((skill) => typeof skill === 'string' && skill.trim() !== '')
         : [],
+      aiPolished: Boolean(exp?.aiPolished),
+      ...(Number.isFinite(starQualityScore)
+        ? { starQualityScore: Math.min(1, Math.max(0, starQualityScore)) }
+        : {}),
+      starValidatedAt: typeof exp?.starValidatedAt === 'string' ? exp.starValidatedAt : '',
+      ...(EMPLOYMENT_TYPES.includes(employmentType) ? { employmentType } : {}),
+      projectUrl: typeof exp?.projectUrl === 'string' ? exp.projectUrl : '',
+      ...(AWARD_TYPES.includes(award) ? { award } : {}),
+      ...(ACTIVITY_TYPES.includes(activityType) ? { activityType } : {}),
     };
   });
 
@@ -203,6 +221,12 @@ const sanitizeResumeUpdate = (updateData) => {
       description: typeof updateData.professionalSummary.description === 'string' ? updateData.professionalSummary.description : '',
       aiGenerated: Boolean(updateData.professionalSummary.aiGenerated),
       aiGeneratedAt: updateData.professionalSummary.aiGeneratedAt || null,
+      ...(Number.isFinite(Number(updateData.professionalSummary.summaryQualityScore))
+        ? { summaryQualityScore: Math.min(1, Math.max(0, Number(updateData.professionalSummary.summaryQualityScore))) }
+        : {}),
+      summaryValidatedAt: typeof updateData.professionalSummary.summaryValidatedAt === 'string'
+        ? updateData.professionalSummary.summaryValidatedAt
+        : '',
     };
   }
 
@@ -246,7 +270,7 @@ router.get('/list', async (req, res) => {
     const userId = req.user.id;
     const resumes = await Resume.find({ userId })
       .sort({ createdAt: -1 })
-      .select('_id resumeName status selectedTemplate templateColor headingFont bodyFont sectionFontSizes createdAt updatedAt basicInfo education experiences professionalSummary certifications languages awards interests');
+      .select('_id resumeName status selectedTemplate templateColor templatePreview headingFont bodyFont sectionFontSizes createdAt updatedAt basicInfo education experiences professionalSummary certifications languages awards interests');
 
     const resumesWithProgress = resumes.map((resume) => ({
       ...resume.toObject(),

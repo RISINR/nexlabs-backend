@@ -1,4 +1,6 @@
 const express = require('express');
+const crypto = require('crypto');
+const mongoose = require('mongoose');
 const router = express.Router();
 const {
   generateProfessionalSummary,
@@ -7,10 +9,17 @@ const {
   improveExperienceDescription,
   suggestCertifications,
   suggestLanguages,
-  improveAchievementDescription
+  suggestAdditionalInfoSection,
+  improveAchievementDescription,
+  generateInterviewPrep,
+  rewriteResumeSection,
+  validateStarEntry,
+  validateSummary,
 } = require('../services/resumeAIService');
 const UserLog = require('../models/UserLog');
 const JobDescription = require('../models/JobDescription');
+const Resume = require('../models/Resume');
+const InterviewPrepHistory = require('../models/InterviewPrepHistory');
 
 // Middleware: Verify user is authenticated
 const verifyAuth = (req, res, next) => {
@@ -56,6 +65,49 @@ async function logAiUsage(userId, action, metadata = {}) {
   } catch (error) {
     console.error('Error logging AI usage:', error);
   }
+}
+
+function buildResumeFingerprint(experiences = [], overallSkills = []) {
+  const payload = {
+    experiences: (Array.isArray(experiences) ? experiences : []).map((experience) => ({
+      title: String(experience?.title || '').trim(),
+      organization: String(experience?.organization || '').trim(),
+      role: String(experience?.role || '').trim(),
+      startDate: String(experience?.startDate || '').trim(),
+      endDate: String(experience?.endDate || '').trim(),
+      situation: String(experience?.situation || '').trim(),
+      action: String(experience?.action || '').trim(),
+      result: String(experience?.result || '').trim(),
+      skills: Array.isArray(experience?.skills) ? experience.skills.map((skill) => String(skill).trim()).filter(Boolean) : []
+    })),
+    overallSkills: Array.isArray(overallSkills) ? overallSkills.map((skill) => String(skill).trim()).filter(Boolean) : []
+  };
+
+  return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+}
+
+function withRouteTimeout(promise, timeoutMs, message) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => setTimeout(() => reject(new Error(message)), timeoutMs)),
+  ]);
+}
+
+function formatPrepHistory(doc) {
+  return {
+    id: String(doc._id),
+    prepHistoryId: String(doc._id),
+    resumeId: doc.resumeId ? String(doc.resumeId) : null,
+    result: {
+      targetRole: doc.targetRole,
+      company: doc.company || '',
+      questions: doc.questions || []
+    },
+    tone: doc.tone || 'entry',
+    questionCount: doc.questionCount || (doc.questions || []).length,
+    generatedAt: doc.createdAt ? new Date(doc.createdAt).getTime() : Date.now(),
+    source: 'db'
+  };
 }
 
 const fallbackRoleSkillMap = {
@@ -145,7 +197,7 @@ router.post('/generate-summary', async (req, res) => {
       return res.status(429).json({ error: 'Too many requests. Please try again later.' });
     }
 
-    const { role, yearsOfExperience, skills, education } = req.body;
+    const { role, yearsOfExperience, skills, education, goal, tone, wordLimit } = req.body;
 
     if (!role) {
       return res.status(400).json({ error: 'Role is required' });
@@ -155,7 +207,10 @@ router.post('/generate-summary', async (req, res) => {
       role,
       yearsOfExperience,
       skills,
-      education
+      education,
+      goal,
+      tone: tone || 'professional',
+      wordLimit: wordLimit || 'medium',
     });
 
     await logAiUsage(req.user.id, 'generate_summary', { role });
@@ -177,13 +232,19 @@ router.post('/improve-summary', async (req, res) => {
       return res.status(429).json({ error: 'Too many requests. Please try again later.' });
     }
 
-    const { summary, role, skills } = req.body;
+    const { summary, role, skills, goal, tone, wordLimit } = req.body;
 
     if (!summary) {
       return res.status(400).json({ error: 'Summary text is required' });
     }
 
-    const improvedSummary = await improveProfessionalSummary(summary, { role, skills });
+    const improvedSummary = await improveProfessionalSummary(summary, {
+      role,
+      skills,
+      goal,
+      tone: tone || 'professional',
+      wordLimit: wordLimit || 'medium',
+    });
 
     await logAiUsage(req.user.id, 'improve_summary', { role });
 
@@ -286,7 +347,7 @@ router.post('/improve-experience', async (req, res) => {
       return res.status(429).json({ error: 'Too many requests. Please try again later.' });
     }
 
-    const { experience, profession, experienceType } = req.body;
+    const { experience, profession, experienceType, tone, wordLimit, charLimit } = req.body;
 
     if (!experience) {
       return res.status(400).json({ error: 'Experience data is required' });
@@ -295,6 +356,8 @@ router.post('/improve-experience', async (req, res) => {
     const improvedExperience = await improveExperienceDescription(experience, {
       profession,
       experienceType,
+      tone: tone || 'professional',
+      charLimit: charLimit ?? wordLimit ?? 'balanced',
     });
 
     await logAiUsage(req.user.id, 'improve_experience', { profession, experienceType });
@@ -367,6 +430,40 @@ router.post('/suggest-languages', async (req, res) => {
   }
 });
 
+// POST - Suggest additional info items from the full resume snapshot
+router.post('/suggest-section', async (req, res) => {
+  try {
+    if (!checkRateLimit(req)) {
+      return res.status(429).json({ error: 'Too many requests. Please try again later.' });
+    }
+
+    const { activeSection, resumeSnapshot, tone, maxItems } = req.body || {};
+    const section = String(activeSection || '').trim();
+
+    if (!section) {
+      return res.status(400).json({ error: 'activeSection is required' });
+    }
+
+    const result = await suggestAdditionalInfoSection({
+      activeSection: section,
+      resumeSnapshot,
+      tone: tone || 'professional',
+      maxItems,
+    });
+
+    await logAiUsage(req.user.id, 'suggest_additional_info', {
+      section,
+      itemCount: Array.isArray(result.items) ? result.items.length : 0,
+      fallbackUsed: Boolean(result.fallbackUsed),
+    });
+
+    return res.json(result);
+  } catch (error) {
+    console.error('Error suggesting additional info section:', error);
+    return res.status(500).json({ error: error.message || 'Failed to suggest additional info section' });
+  }
+});
+
 // POST - Improve achievement description
 router.post('/improve-achievement', async (req, res) => {
   try {
@@ -391,6 +488,306 @@ router.post('/improve-achievement', async (req, res) => {
   } catch (error) {
     console.error('Error improving achievement:', error);
     res.status(500).json({ error: error.message || 'Failed to improve achievement' });
+  }
+});
+
+// GET - Autocomplete job titles from JobDescription collection
+router.get('/job-titles', async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim().toLowerCase();
+
+    const jobs = await JobDescription.find({ isActive: true })
+      .select('jobTitle')
+      .lean();
+
+    let titles = [...new Set(jobs.map((j) => j.jobTitle).filter(Boolean))];
+
+    if (q) {
+      titles = titles.filter((t) => t.toLowerCase().includes(q));
+      // Sort: starts-with first, then contains
+      titles.sort((a, b) => {
+        const aStarts = a.toLowerCase().startsWith(q) ? 0 : 1;
+        const bStarts = b.toLowerCase().startsWith(q) ? 0 : 1;
+        return aStarts - bStarts || a.localeCompare(b);
+      });
+    } else {
+      titles.sort((a, b) => a.localeCompare(b));
+    }
+
+    return res.json({ success: true, titles: titles.slice(0, 15) });
+  } catch (error) {
+    console.error('Error fetching job titles:', error);
+    return res.status(500).json({ error: error.message || 'Failed to fetch job titles' });
+  }
+});
+
+// POST - Generate interview prep questions & answer guidelines
+router.post('/interview-prep', async (req, res) => {
+  try {
+    if (!checkRateLimit(req)) {
+      return res.status(429).json({ error: 'Too many requests. Please try again later.' });
+    }
+
+    const {
+      experiences,
+      targetRole,
+      company,
+      companyName,
+      tone,
+      careerLevel,
+      questionCount,
+      questionFocus,
+      overallSkills,
+      resumeId,
+      resumeContext,
+      companyContext,
+      jobDescription,
+      language,
+    } = req.body;
+    const selectedCompany = String(companyName || company || '').trim();
+    const selectedCareerLevel = String(careerLevel || tone || 'entry').trim() === 'experienced' ? 'experienced' : 'entry';
+
+    if (!targetRole || !String(targetRole).trim()) {
+      return res.status(400).json({ error: 'targetRole is required' });
+    }
+    if (!Array.isArray(experiences) || experiences.length === 0) {
+      return res.status(400).json({ error: 'At least one experience entry is required' });
+    }
+
+    let safeResumeId = null;
+    if (resumeId && mongoose.Types.ObjectId.isValid(resumeId)) {
+      const resume = await Resume.findOne({ _id: resumeId, userId: req.user.id }).select('_id').lean();
+      if (resume) safeResumeId = resume._id;
+    }
+
+    const normalizedExperiences = experiences.map((experience) => ({
+      title: experience?.title || '',
+      organization: experience?.organization || '',
+      role: experience?.role || '',
+      startDate: experience?.startDate || '',
+      endDate: experience?.endDate || '',
+      situation: experience?.situation || '',
+      action: experience?.action || '',
+      result: experience?.result || '',
+      skills: Array.isArray(experience?.skills) ? experience.skills : [],
+    }));
+    const normalizedSkills = Array.isArray(overallSkills) ? overallSkills : [];
+
+    const result = await generateInterviewPrep(normalizedExperiences, {
+      targetRole,
+      company: selectedCompany,
+      companyName: selectedCompany,
+      careerLevel: selectedCareerLevel,
+      tone: selectedCareerLevel,
+      questionCount: questionCount || 6,
+      questionFocus: questionFocus || 'balanced',
+      language: language || 'th',
+      resumeContext,
+      companyContext,
+      jobDescription,
+      overallSkills: normalizedSkills,
+    });
+
+    let history = null;
+    try {
+      history = await withRouteTimeout(InterviewPrepHistory.create({
+        userId: req.user.id,
+        resumeId: safeResumeId,
+        resumeFingerprint: buildResumeFingerprint(normalizedExperiences, normalizedSkills),
+        targetRole: result.targetRole,
+        company: result.company || '',
+        tone: selectedCareerLevel,
+        questionCount: result.questions.length,
+        questions: result.questions,
+        source: 'generated'
+      }), 8000, 'Saving interview prep history timed out');
+    } catch (historyErr) {
+      console.warn('Interview prep history save skipped:', historyErr.message);
+    }
+
+    logAiUsage(req.user.id, 'interview_prep', {
+      targetRole,
+      company: selectedCompany || null,
+      questionCount: result.questions.length,
+      questionFocus: questionFocus || 'balanced',
+      careerLevel: selectedCareerLevel,
+      language: language || 'th',
+      prepHistoryId: history ? String(history._id) : null,
+      resumeId: safeResumeId ? String(safeResumeId) : null,
+      fallback: Boolean(result.fallback),
+    }).catch((logErr) => {
+      console.warn('Interview prep audit log skipped:', logErr.message);
+    });
+
+    res.json({
+      success: true,
+      ...result,
+      prepHistoryId: history ? String(history._id) : undefined,
+      resumeId: safeResumeId ? String(safeResumeId) : null,
+      generatedAt: history?.createdAt || new Date(),
+      source: result.fallback ? 'fallback' : 'generated',
+    });
+  } catch (error) {
+    console.error('Error generating interview prep:', error);
+    res.status(500).json({ error: error.message || 'Failed to generate interview prep' });
+  }
+});
+
+// GET - List generated interview prep history for one resume or uploaded resume fingerprint
+router.get('/interview-prep/history', async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
+    const query = { userId: req.user.id };
+
+    if (req.query.resumeId) {
+      if (!mongoose.Types.ObjectId.isValid(req.query.resumeId)) {
+        return res.status(400).json({ error: 'Invalid resumeId' });
+      }
+
+      const resume = await Resume.findOne({ _id: req.query.resumeId, userId: req.user.id }).select('_id').lean();
+      if (!resume) return res.status(404).json({ error: 'Resume not found' });
+      query.resumeId = resume._id;
+    } else if (req.query.resumeFingerprint) {
+      query.resumeFingerprint = String(req.query.resumeFingerprint).trim();
+      query.resumeId = null;
+    }
+
+    const histories = await InterviewPrepHistory.find(query)
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
+
+    res.json({ success: true, sessions: histories.map(formatPrepHistory) });
+  } catch (error) {
+    console.error('Error loading interview prep history:', error);
+    res.status(500).json({ error: error.message || 'Failed to load interview prep history' });
+  }
+});
+
+// DELETE - Hide/remove one generated prep history item owned by the current user
+router.delete('/interview-prep/history/:id', async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid history id' });
+    }
+
+    const deleted = await InterviewPrepHistory.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.user.id,
+    }).lean();
+
+    if (!deleted) return res.status(404).json({ error: 'History item not found' });
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting interview prep history:', error);
+    res.status(500).json({ error: error.message || 'Failed to delete interview prep history' });
+  }
+});
+
+// POST /resume-ai/rewrite-section — AI rewrites a single resume section
+router.post('/rewrite-section', async (req, res) => {
+  try {
+    if (!checkRateLimit(req)) {
+      return res.status(429).json({ error: 'Too many requests. Please try again later.' });
+    }
+
+    const { sectionType, currentContent, targetRole, missingSkills, matchedSkills } = req.body;
+
+    if (!sectionType || !String(sectionType).trim()) {
+      return res.status(400).json({ error: 'sectionType is required' });
+    }
+    if (!currentContent || !String(currentContent).trim()) {
+      return res.status(400).json({ error: 'currentContent is required' });
+    }
+    if (!targetRole || !String(targetRole).trim()) {
+      return res.status(400).json({ error: 'targetRole is required' });
+    }
+
+    const validSections = ['experience', 'summary', 'skills', 'projects'];
+    if (!validSections.includes(String(sectionType))) {
+      return res.status(400).json({ error: `sectionType must be one of: ${validSections.join(', ')}` });
+    }
+
+    const result = await rewriteResumeSection({
+      sectionType: String(sectionType),
+      currentContent: String(currentContent).slice(0, 4000),
+      targetRole: String(targetRole).slice(0, 120),
+      missingSkills: Array.isArray(missingSkills) ? missingSkills.map(String) : [],
+      matchedSkills: Array.isArray(matchedSkills) ? matchedSkills.map(String) : [],
+    });
+
+    await logAiUsage(req.user.id, 'rewrite_section', { sectionType, targetRole });
+
+    return res.json({ success: true, ...result });
+  } catch (error) {
+    console.error('Error rewriting resume section:', error);
+    return res.status(500).json({ error: error.message || 'Failed to rewrite section. Please try again.' });
+  }
+});
+
+// POST /resume-ai/validate-summary
+// Validates a professional summary for quality using AI.
+// Body: { summary, role, skills[] }
+// Response: { success, data: { qualityScore, dimensionScores: { clarity, relevance, professionalism, impact }, feedback } }
+router.post('/validate-summary', async (req, res) => {
+  try {
+    if (!checkRateLimit(req)) {
+      return res.status(429).json({ error: 'Too many requests. Please wait a minute before trying again.' });
+    }
+
+    const { summary, role, skills, goal } = req.body || {};
+
+    if (!String(summary || '').trim()) {
+      return res.status(400).json({ error: 'summary field is required' });
+    }
+
+    const data = await validateSummary({
+      summary: String(summary).slice(0, 2000),
+      role:    String(role || '').slice(0, 120),
+      goal:    String(goal || '').slice(0, 300),
+      skills:  Array.isArray(skills) ? skills.map(String).slice(0, 20) : [],
+    });
+
+    await logAiUsage(req.user.id, 'validate_summary', { role });
+
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error('Error validating summary:', error);
+    return res.status(500).json({ error: error.message || 'Failed to validate summary. Please try again.' });
+  }
+});
+
+// POST /resume-ai/validate-star
+// Validates a single STAR experience entry and returns a quality score 0–1.
+// Body: { situation, task, action, result, type }
+// Response: { success, data: { starScore, fieldScores: { s, t, a, r }, feedback } }
+router.post('/validate-star', async (req, res) => {
+  try {
+    if (!checkRateLimit(req)) {
+      return res.status(429).json({ error: 'Too many requests. Please wait a minute before trying again.' });
+    }
+
+    const { situation, task, action, result, type } = req.body || {};
+
+    // At minimum, action must be present to do anything meaningful
+    if (!String(action || '').trim()) {
+      return res.status(400).json({ error: 'action field is required for STAR validation' });
+    }
+
+    const data = await validateStarEntry({
+      situation: String(situation || '').slice(0, 1000),
+      task:      String(task      || '').slice(0, 1000),
+      action:    String(action    || '').slice(0, 1000),
+      result:    String(result    || '').slice(0, 1000),
+      type:      String(type      || '').slice(0, 100),
+    });
+
+    await logAiUsage(req.user.id, 'validate_star', { type });
+
+    return res.json({ success: true, data });
+  } catch (error) {
+    console.error('Error validating STAR entry:', error);
+    return res.status(500).json({ error: error.message || 'Failed to validate STAR entry. Please try again.' });
   }
 });
 

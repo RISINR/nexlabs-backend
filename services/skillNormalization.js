@@ -2,13 +2,17 @@ const SKILL_SYNONYMS = {
     javascript: ['js', 'java script'],
     typescript: ['ts'],
     react: ['reactjs', 'react.js'],
+    nextjs: ['next', 'next.js', 'next js'],
     nodejs: ['node', 'node.js'],
     express: ['expressjs', 'express.js'],
+    tailwindcss: ['tailwind', 'tailwind css', 'tailwind-css'],
     mongodb: ['mongo', 'mongo db'],
     postgresql: ['postgres', 'postgresql db', 'postgre sql'],
     aws: ['amazon web services'],
     docker: ['containerization'],
-    cicd: ['ci/cd', 'ci cd', 'continuous integration', 'continuous delivery']
+    cicd: ['ci/cd', 'ci cd', 'continuous integration', 'continuous delivery'],
+    restapi: ['rest api', 'restful api', 'rest-api'],
+    systemdesign: ['system design', 'system-design']
 };
 
 function normalizeSkill(skill) {
@@ -79,6 +83,7 @@ function matchSkills(jdSkills, resumeSkills) {
 
 module.exports = {
     normalizeSkill,
+    normalizeToken,
     uniqueNormalizedSkills,
     matchSkills
 };

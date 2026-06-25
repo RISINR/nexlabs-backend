@@ -1,0 +1,565 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Admin — Prompt ↔ Code ↔ DB</title>
+  <style>
+    :root {
+      --bg: #f7f7fb;
+      --surface: #ffffff;
+      --text: #141826;
+      --muted: #667085;
+      --line: rgba(15, 23, 42, 0.10);
+      --brand: #0f172a;
+      --brand-soft: #eff6ff;
+      --accent: #0ea5e9;
+      --accent-soft: #ecfeff;
+      --success: #16a34a;
+      --warn: #d97706;
+      --danger: #dc2626;
+      --shadow: 0 8px 30px rgba(15, 23, 42, 0.06);
+      --radius: 16px;
+      --font: 'Inter', 'Poppins', 'Noto Sans Thai', system-ui, sans-serif;
+      --display: 'Space Grotesk', 'Inter', 'Noto Sans Thai', sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: radial-gradient(circle at top left, #ffffff 0, #f8fafc 28%, var(--bg) 100%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    a { color: inherit; }
+    .wrap { max-width: 1440px; margin: 0 auto; padding: 24px; }
+    .topbar {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+      margin-bottom: 20px;
+    }
+    .title { font-family: var(--display); font-size: 28px; font-weight: 700; letter-spacing: -0.03em; margin: 0; }
+    .subtitle { color: var(--muted); margin-top: 6px; max-width: 920px; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+    .page-nav {
+      display: flex; gap: 10px; flex-wrap: wrap;
+      margin: 8px 0 18px;
+    }
+    .page-tab {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line);
+      background: rgba(255,255,255,0.8); color: var(--text); cursor: pointer;
+      font-weight: 700; box-shadow: var(--shadow);
+    }
+    .page-tab.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      border: 1px solid var(--line); background: var(--surface);
+      border-radius: 12px; padding: 10px 14px; cursor: pointer;
+      font-weight: 600; text-decoration: none; color: var(--text);
+      box-shadow: var(--shadow);
+    }
+    .btn-primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .btn:hover { transform: translateY(-1px); }
+    .guide {
+      display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr));
+      margin: 18px 0;
+    }
+    .guide-card {
+      border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px;
+      background: linear-gradient(180deg, #fff, #fbfcff);
+    }
+    .guide-step { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent); font-weight: 800; }
+    .guide-title { font-family: var(--display); font-size: 15px; font-weight: 700; margin-top: 6px; }
+    .guide-text { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .grid { display: grid; gap: 16px; }
+    .summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    .summary-card { padding: 18px; }
+    .summary-label { color: var(--muted); text-transform: uppercase; font-size: 11px; letter-spacing: 0.08em; font-weight: 700; }
+    .summary-value { font-family: var(--display); font-size: 30px; font-weight: 700; margin-top: 6px; }
+    .summary-note { margin-top: 6px; color: var(--muted); font-size: 13px; }
+    .section { padding: 18px; }
+    .section-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .section-title { font-family: var(--display); font-size: 18px; font-weight: 700; margin: 0; }
+    .section-desc { color: var(--muted); font-size: 13px; margin-top: 4px; }
+    .badge {
+      display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+      background: #f1f5f9; color: #334155; white-space: nowrap;
+    }
+    .badge.ok { background: #ecfdf5; color: var(--success); }
+    .badge.warn { background: #fffbeb; color: var(--warn); }
+    .badge.danger { background: #fef2f2; color: var(--danger); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: top; text-align: left; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); background: #fafbff; }
+    tr:hover td { background: #fafbfd; }
+    .muted { color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .stack { display: grid; gap: 10px; }
+    .source-group {
+      border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+      background: linear-gradient(180deg, #fff, #fcfcfe);
+    }
+    .category-grid {
+      display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    }
+    .category-card {
+      border: 1px solid var(--line); border-radius: 14px; padding: 14px;
+      background: linear-gradient(180deg, #f8fafc, #ffffff);
+      box-shadow: var(--shadow);
+    }
+    .category-title {
+      font-family: var(--display); font-size: 15px; font-weight: 700; margin: 0 0 4px 0;
+    }
+    .category-meta { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .category-split { display: grid; gap: 8px; }
+    .category-row {
+      border: 1px dashed var(--line); border-radius: 12px; padding: 10px; background: #fff;
+    }
+    .category-label {
+      font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #0f172a;
+    }
+    .category-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #0f172a; color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700;
+    }
+    .source-group h3 { margin: 0 0 6px 0; font-size: 15px; }
+    .source-group .meta { color: var(--muted); font-size: 12px; }
+    .pill-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .pill {
+      display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 999px;
+      background: var(--brand-soft); color: var(--brand); font-size: 11px; font-weight: 700;
+    }
+    .pill.inline { background: var(--accent-soft); color: #075985; }
+    .empty { padding: 28px; text-align: center; color: var(--muted); }
+    .small { font-size: 12px; }
+    .page-pane { display: none; }
+    .page-pane.active { display: block; }
+    @media (max-width: 1100px) {
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .guide { grid-template-columns: 1fr; }
+      .code-db-grid { grid-template-columns: 1fr !important; }
+    }
+    @media (max-width: 720px) {
+      .topbar { flex-direction: column; }
+      .actions { justify-content: flex-start; }
+      .summary-grid { grid-template-columns: 1fr; }
+      .wrap { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1 class="title">Prompt ↔ Code ↔ DB</h1>
+        <div class="subtitle">หน้านี้ตอบ 3 คำถามง่าย ๆ: ใช้ prompt อะไร, โค้ดอยู่ไฟล์ไหน, และมีข้อมูลเก็บในฐานข้อมูลหรือไม่</div>
+      </div>
+      <div class="actions">
+        <a class="btn" href="/admin-dashboard.html">← Admin Dashboard</a>
+        <button class="btn btn-primary" id="refresh">Refresh</button>
+      </div>
+    </div>
+
+    <div class="page-nav" aria-label="Report pages">
+      <button class="page-tab active" data-page="overview" type="button">ภาพรวม</button>
+      <button class="page-tab" data-page="prompts" type="button">Prompt</button>
+      <button class="page-tab" data-page="code" type="button">โค้ด</button>
+      <button class="page-tab" data-page="db" type="button">ฐานข้อมูล</button>
+    </div>
+
+    <div class="page-pane active" data-page="overview">
+      <div class="guide">
+        <div class="guide-card">
+          <div class="guide-step">Step 1</div>
+          <div class="guide-title">ดู prompt ที่มีอยู่</div>
+          <div class="guide-text">เช่น interview / resume / system ว่ามีรายการอะไรบ้าง</div>
+        </div>
+        <div class="guide-card">
+          <div class="guide-step">Step 2</div>
+          <div class="guide-title">เช็คว่าใช้ที่ไฟล์ไหน</div>
+          <div class="guide-text">ดู source file และบรรทัดอ้างอิงได้ทันที</div>
+        </div>
+        <div class="guide-card">
+          <div class="guide-step">Step 3</div>
+          <div class="guide-title">ดูว่ามีข้อมูลใน DB ไหม</div>
+          <div class="guide-text">บอกชัด ๆ ว่า prompt นั้นเคยถูกบันทึกหรือยัง</div>
+        </div>
+      </div>
+
+      <div class="grid summary-grid" id="summary"></div>
+    </div>
+
+    <div class="page-pane" data-page="prompts">
+      <div class="card section">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">รายการ Prompt</h2>
+            <div class="section-desc">สรุป prompt ทั้งหมดแบบอ่านง่าย: แยกตาม Registry, Runtime, และ DB Captured</div>
+          </div>
+          <span class="badge">ภาพรวม prompt</span>
+        </div>
+        <div id="prompt-inventory"></div>
+      </div>
+    </div>
+
+    <div class="page-pane" data-page="code">
+      <div class="card section">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">แยกตามไฟล์</h2>
+            <div class="section-desc">ถ้ารู้ไฟล์อยู่แล้ว ใช้ส่วนนี้ดูได้ทันทีว่าไฟล์นั้นเกี่ยวกับ prompt ไหน</div>
+          </div>
+          <span class="badge">โค้ด</span>
+        </div>
+        <div id="source-files"></div>
+      </div>
+    </div>
+
+    <div class="page-pane" data-page="db">
+      <div class="card section">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">ฐานข้อมูลที่เกี่ยวข้อง</h2>
+            <div class="section-desc">ส่วนนี้บอกว่าไฟล์ backend ไหนแตะ model หรืออ่าน/เขียนฐานข้อมูล</div>
+          </div>
+          <span class="badge">DB</span>
+        </div>
+        <div id="db-usage"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const $ = (sel, root = document) => root.querySelector(sel);
+const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { credentials: 'same-origin', ...opts });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+function fmtDate(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+}
+
+function showPage(name) {
+  document.querySelectorAll('.page-tab').forEach((button) => {
+    button.classList.toggle('active', button.dataset.page === name);
+  });
+  document.querySelectorAll('.page-pane').forEach((pane) => {
+    pane.classList.toggle('active', pane.dataset.page === name);
+  });
+}
+
+function renderSummary(data) {
+  const summary = data.summary || {};
+  const items = [
+    { label: 'Prompt ใน registry', value: summary.registryCount ?? 0, note: 'ต้นฉบับ prompt ที่ประกาศไว้กลางระบบ' },
+    { label: 'Prompt ในโค้ด', value: summary.runtimeCount ?? 0, note: 'prompt ที่ยังอยู่ใน service โดยตรง' },
+    { label: 'Prompt ใน DB', value: summary.dbCapturedCount ?? 0, note: 'prompt ที่เคยถูกบันทึกจากการใช้งานจริง' },
+    { label: 'รายการทั้งหมด', value: summary.mappedCount ?? 0, note: 'ข้อมูลรวมจากทุกแหล่งที่แสดงในหน้านี้' },
+  ];
+  $('#summary').innerHTML = items.map((item) => `
+    <div class="card summary-card">
+      <div class="summary-label">${escapeHtml(item.label)}</div>
+      <div class="summary-value">${escapeHtml(item.value)}</div>
+      <div class="summary-note">${escapeHtml(item.note)}</div>
+    </div>
+  `).join('');
+}
+
+function renderPromptInventory(data) {
+  const rows = Array.isArray(data.inventoryRows) ? data.inventoryRows : [];
+  const el = $('#prompt-inventory');
+  if (!rows.length) {
+    el.innerHTML = '<div class="empty">ไม่พบรายการ prompt</div>';
+    return;
+  }
+
+  const registryRows = rows.filter((row) => row.source === 'registry');
+  const runtimeRows = rows.filter((row) => row.source === 'runtime');
+  const dbCaptured = data.dbCaptured || {};
+  const dbRows = Array.isArray(dbCaptured.items) ? dbCaptured.items : [];
+
+  const normalizeCategory = (row) => {
+    const first = Array.isArray(row.category) ? row.category[0] : '';
+    const value = String(first || '').trim().toLowerCase();
+    if (!value) return 'other';
+    if (value.includes('resume')) return 'resume';
+    if (value.includes('interview')) return 'interview';
+    if (value.includes('system')) return 'system';
+    if (value.includes('pipeline')) return 'pipeline';
+    return value;
+  };
+
+  const categoryLabels = {
+    resume: 'Resume',
+    interview: 'Interview',
+    system: 'System',
+    pipeline: 'Pipeline',
+    other: 'Other'
+  };
+
+  const groupedByCategory = rows.reduce((acc, row) => {
+    const key = normalizeCategory(row);
+    if (!acc[key]) acc[key] = { registry: [], runtime: [] };
+    if (row.source === 'registry') acc[key].registry.push(row);
+    if (row.source === 'runtime') acc[key].runtime.push(row);
+    return acc;
+  }, {});
+
+  const grouped = rows.reduce((acc, row) => {
+    const key = row.sourceFile || 'unknown';
+    if (!acc[key]) acc[key] = [];
+    acc[key].push(row);
+    return acc;
+  }, {});
+
+  const renderRow = (row) => `
+    <tr>
+      <td><span class="badge ${row.source === 'registry' ? 'ok' : 'warn'}">${escapeHtml(row.source)}</span></td>
+      <td>
+        <div class="mono" style="font-weight:700;">${escapeHtml(row.promptId)}</div>
+        <div class="small muted">${escapeHtml(row.description || '')}</div>
+        ${Array.isArray(row.category) && row.category.length ? `<div class="pill-row">${row.category.map((c) => `<span class="pill">${escapeHtml(c)}</span>`).join('')}</div>` : ''}
+      </td>
+      <td>
+        <div class="mono">${escapeHtml(row.sourceFile || '—')}</div>
+        <div class="small muted">${escapeHtml(row.sourceLineHint || '—')}</div>
+      </td>
+      <td>${escapeHtml(row.usage || '—')}</td>
+      <td>
+        <span class="badge ${row.dbCaptured ? 'ok' : 'danger'}">${row.dbCaptured ? 'มีใน DB' : 'ยังไม่มี'}</span>
+        <div class="small muted" style="margin-top:6px;">${row.dbCaptured ? `promptId: ${escapeHtml(row.dbPromptId || row.promptId)}` : 'ไม่พบ snapshot ล่าสุด'}</div>
+        <div class="small muted">อัปเดตล่าสุด: ${escapeHtml(fmtDate(row.lastCapturedAt))}</div>
+      </td>
+    </tr>
+  `;
+
+  const renderPromptSection = (title, desc, badge, list) => `
+    <div class="source-group" style="padding:18px;">
+      <div class="section-header" style="margin:0 0 12px;">
+        <div>
+          <h3 class="section-title" style="font-size:16px;">${escapeHtml(title)}</h3>
+          <div class="section-desc">${escapeHtml(desc)}</div>
+        </div>
+        <span class="badge">${escapeHtml(badge)}</span>
+      </div>
+      ${list.length ? `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:110px;">แหล่งที่มา</th>
+                <th>Prompt</th>
+                <th>ไฟล์</th>
+                <th>เอาไปใช้กับอะไร</th>
+                <th>เก็บใน DB ไหม</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map(renderRow).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : '<div class="empty">ไม่พบรายการในหมวดนี้</div>'}
+    </div>
+  `;
+
+  const renderDbSection = () => `
+    <div class="source-group" style="padding:18px;">
+      <div class="section-header" style="margin:0 0 12px;">
+        <div>
+          <h3 class="section-title" style="font-size:16px;">DB Captured Prompts</h3>
+          <div class="section-desc">prompt ล่าสุดที่ถูกเก็บจากการใช้งานจริง (aiDebug)</div>
+        </div>
+        <span class="badge">DB</span>
+      </div>
+      ${dbRows.length ? `
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:200px;">Prompt ID</th>
+                <th style="width:140px;">โมเดล</th>
+                <th style="width:180px;">Captured At</th>
+                <th>Prompt ล่าสุด</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${dbRows.map((row) => `
+                <tr>
+                  <td class="mono">${escapeHtml(row.promptId || 'unknown')}</td>
+                  <td class="mono">${escapeHtml(row.model || '—')}</td>
+                  <td>${escapeHtml(fmtDate(row.capturedAt))}</td>
+                  <td class="mono small">${escapeHtml(String(row.prompt || '').slice(0, 600))}${row.prompt && row.prompt.length > 600 ? '…' : ''}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="small muted" style="margin-top:8px;">แสดง ${escapeHtml(dbRows.length)} จากทั้งหมด ${escapeHtml(dbCaptured.total ?? dbRows.length)} รายการล่าสุด</div>
+      ` : '<div class="empty">ยังไม่มี prompt ที่ถูกเก็บลง DB</div>'}
+    </div>
+  `;
+
+  el.innerHTML = `
+    <div class="stack">
+      ${renderPromptSection('Prompt Registry', 'ต้นฉบับ prompt ที่ประกาศไว้กลางระบบ', 'Registry', registryRows)}
+      ${renderPromptSection('Runtime Prompts', 'prompt ที่ยังอยู่ใน service โดยตรง', 'Runtime', runtimeRows)}
+      ${renderDbSection()}
+      <div class="source-group" style="padding:18px;">
+        <div class="section-header" style="margin:0 0 12px;">
+          <div>
+            <h3 class="section-title" style="font-size:16px;">แยกตามหมวด (Resume / Interview / System / Pipeline)</h3>
+            <div class="section-desc">แยกหมวดให้เห็นชัด พร้อมแบ่ง Registry กับ Runtime</div>
+          </div>
+          <span class="badge">หมวด</span>
+        </div>
+        <div class="category-grid">
+          ${Object.entries(groupedByCategory).map(([category, categoryRows]) => {
+            const title = categoryLabels[category] || category;
+            const registryList = categoryRows.registry || [];
+            const runtimeList = categoryRows.runtime || [];
+            const total = registryList.length + runtimeList.length;
+            const renderList = (list, emptyText) => (list.length
+              ? `<div class="pill-row">${list.map((row) => `<span class="pill ${row.source === 'runtime' ? 'inline' : ''}">${escapeHtml(row.promptId)}</span>`).join('')}</div>`
+              : `<div class="small muted">${escapeHtml(emptyText)}</div>`);
+
+            return `
+              <div class="category-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                  <h4 class="category-title">${escapeHtml(title)}</h4>
+                  <span class="category-badge">${escapeHtml(total)} prompts</span>
+                </div>
+                <div class="category-meta">Registry: ${escapeHtml(registryList.length)} · Runtime: ${escapeHtml(runtimeList.length)}</div>
+                <div class="category-split">
+                  <div class="category-row">
+                    <div class="category-label">Registry</div>
+                    ${renderList(registryList, 'ไม่มี registry prompt')}
+                  </div>
+                  <div class="category-row">
+                    <div class="category-label">Runtime</div>
+                    ${renderList(runtimeList, 'ไม่มี runtime prompt')}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+      <div class="source-group" style="padding:18px;">
+        <div class="section-header" style="margin:0 0 12px;">
+          <div>
+            <h3 class="section-title" style="font-size:16px;">แยกตามไฟล์ (รวมทั้งหมด)</h3>
+            <div class="section-desc">สรุปความเกี่ยวข้องของ prompt ต่อไฟล์</div>
+          </div>
+          <span class="badge">ไฟล์</span>
+        </div>
+        <div style="display:grid; gap:12px;">
+          ${Object.entries(grouped).map(([file, fileRows]) => `
+            <div class="source-group">
+              <h3>${escapeHtml(file)}</h3>
+              <div class="meta">${escapeHtml(fileRows.length)} รายการที่เกี่ยวข้องกับไฟล์นี้</div>
+              <div class="pill-row">
+                ${fileRows.map((row) => `<span class="pill ${row.source === 'runtime' ? 'inline' : ''}">${escapeHtml(row.promptId)}</span>`).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderSourceFiles(data) {
+  const rowsBySourceFile = data.rowsBySourceFile || {};
+  const entries = Object.entries(rowsBySourceFile);
+  const el = $('#source-files');
+  if (!entries.length) {
+    el.innerHTML = '<div class="empty">ไม่มีข้อมูลไฟล์</div>';
+    return;
+  }
+
+  el.innerHTML = `
+    <div class="stack">
+      ${entries.map(([file, rows]) => `
+        <div class="source-group">
+          <h3>${escapeHtml(file)}</h3>
+          <div class="meta">${escapeHtml(rows.length)} prompt</div>
+          <div class="pill-row">
+            ${rows.map((row) => `<span class="pill ${row.source === 'runtime' ? 'inline' : ''}">${escapeHtml(row.promptId)}</span>`).join('')}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function renderDbUsage(data) {
+  const usage = data.dbUsage || {};
+  const el = $('#db-usage');
+  const models = Object.values(usage).filter((row) => row && row.model);
+  if (!models.length) {
+    el.innerHTML = '<div class="empty">ยังไม่พบข้อมูลการอ้างอิงฐานข้อมูล</div>';
+    return;
+  }
+
+  el.innerHTML = models.map((model) => `
+    <div class="source-group" style="margin-bottom:12px;">
+      <h3>${escapeHtml(model.model)}</h3>
+      <div class="meta">${escapeHtml(model.file)} · ${escapeHtml((model.uses || []).length)} จุดที่อ้างถึง</div>
+      <div style="margin-top:10px; display:grid; gap:8px;">
+        ${(model.uses || []).slice(0, 6).map((use) => `
+          <div style="border:1px solid var(--line); border-radius:10px; padding:10px; background:#fff;">
+            <div class="small"><strong>${escapeHtml(use.file)}</strong> <span class="muted">line ${escapeHtml(use.lineNumber)}</span></div>
+            <div class="small mono muted" style="margin-top:4px; white-space:pre-wrap;">${escapeHtml(use.snippet)}</div>
+          </div>
+        `).join('')}
+        ${(model.uses || []).length > 6 ? `<div class="small muted">… และยังมีอีก ${escapeHtml((model.uses || []).length - 6)} จุด</div>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+async function load() {
+  const endpoint = '/api/ai/admin/prompt-code-db-map';
+  const loading = `<div class="empty">กำลังโหลด…</div>`;
+  $('#summary').innerHTML = loading;
+  $('#prompt-inventory').innerHTML = loading;
+  $('#source-files').innerHTML = loading;
+  $('#db-usage').innerHTML = loading;
+  try {
+    const result = await api(endpoint);
+    if (!result.success) throw new Error(result.message || 'API failed');
+    const data = result.data || {};
+    renderSummary(data);
+    renderPromptInventory(data);
+    renderSourceFiles(data);
+    renderDbUsage(data);
+  } catch (err) {
+    const msg = `<div class="empty" style="color:#b91c1c;">โหลดรายงานไม่สำเร็จ: ${escapeHtml(err.message)}</div>`;
+    $('#summary').innerHTML = msg;
+    $('#prompt-inventory').innerHTML = msg;
+    $('#source-files').innerHTML = msg;
+    $('#db-usage').innerHTML = msg;
+  }
+}
+
+document.getElementById('refresh').addEventListener('click', load);
+document.querySelectorAll('.page-tab').forEach((button) => {
+  button.addEventListener('click', () => showPage(button.dataset.page));
+});
+load();
+</script>
+</body>
+</html>

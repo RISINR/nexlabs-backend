@@ -1,6 +1,8 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../../28-main/.env.local') });
+require('dotenv').config(); // Fallback to backend .env if needed
 
-const rawApiBase = process.env.API_BASE || process.env.VITE_API_URL || '';
+const rawApiBase = process.env.API_BASE || process.env.VITE_API_URL || 'http://localhost:5001';
 const API_BASE = rawApiBase.replace(/\/$/, '').endsWith('/api')
   ? rawApiBase.replace(/\/$/, '')
   : `${rawApiBase.replace(/\/$/, '')}/api`;

@@ -1,58 +1,51 @@
 const crypto = require('crypto');
 const JobDescription = require('../models/JobDescription');
-const AICache = require('../models/AICache');
+const aiCacheService = require('./aiCacheService');
 const {
     detectLanguage,
     translateToEnglish,
-    cleanText,
-    extractResumeStructure,
-    generateGapSummary
+    cleanText
 } = require('./geminiAI');
 const {
+    extractResumeStructure,
+    generateGapSummary
+} = require('./resumeAIService');
+const {
     uniqueNormalizedSkills,
-    matchSkills
+    matchSkills,
+    normalizeSkill,
+    normalizeToken
 } = require('./skillNormalization');
 const {
     calculateScore,
     interpretScore,
     calculateRankingScore
 } = require('./scoringEngine');
+const { computeRoleFit, computeJobMatch } = require('./roleFitEngine');
+const { computeReadiness } = require('./readinessEngine');
 
 const MAX_TEXT_FOR_AI = parseInt(process.env.MAX_TEXT_FOR_AI || '4000', 10);
 const AI_CACHE_TTL_HOURS = parseInt(process.env.AI_CACHE_TTL_HOURS || '12', 10);
+// Bump this when scoring/matching logic changes to avoid serving stale analyses.
+const PIPELINE_CACHE_VERSION = '2026-05-28-v4';
 
 function hashPayload(payload) {
-    return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    return aiCacheService.generateCacheKey({
+        _pipelineVersion: PIPELINE_CACHE_VERSION,
+        ...payload
+    });
 }
 
-async function getCachedResult(cacheId) {
-    const cached = await AICache.findById(cacheId).lean();
-    if (!cached) {
-        return null;
-    }
-    return cached.result;
-}
+const getCachedResult = aiCacheService.getCachedResult;
 
 async function setCachedResult(cacheId, result, cacheMetadata = {}) {
-    const expiresAt = new Date(Date.now() + (AI_CACHE_TTL_HOURS * 60 * 60 * 1000));
-    await AICache.findByIdAndUpdate(
-        cacheId,
-        {
-            _id: cacheId,
-            resumeId: cacheMetadata.resumeId || null,
-            resumeFingerprint: cacheMetadata.resumeFingerprint || '',
-            userId: cacheMetadata.userId || null,
-            stepName: cacheMetadata.stepName || '',
-            metadata: {
-                jobIds: cacheMetadata.jobIds || [],
-                source: cacheMetadata.source || '',
-                createdBy: 'resume-pipeline'
-            },
-            result,
-            expiresAt
-        },
-        { upsert: true, setDefaultsOnInsert: true }
-    );
+    await aiCacheService.setCachedResult(cacheId, result, {
+        ...cacheMetadata,
+        metadata: {
+            jobIds: cacheMetadata.jobIds || [],
+            ...cacheMetadata.metadata
+        }
+    });
 }
 
 function clipText(text, maxChars = MAX_TEXT_FOR_AI) {
@@ -84,11 +77,19 @@ function heuristicExtractResumeStructure(cleanedResume, jobs) {
         ...(job.optionalSkills || [])
     ])));
 
-    const normalizedText = cleanedResume.toLowerCase();
-    const skills = skillsPool.filter((skill) => normalizedText.includes(String(skill).toLowerCase()));
+    // Canonical skill matching: avoid punctuation/spacing misses (Next.js vs nextjs)
+    const normalizedText = normalizeToken(cleanedResume);
+    const skills = skillsPool
+        .map((skill) => normalizeSkill(skill))
+        .filter(Boolean)
+        .filter((skill) => normalizedText.includes(skill));
 
     const lines = cleanedResume.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    const experience = lines.filter((line) => /\b\d{4}\b|years?|months?/i.test(line)).slice(0, 8);
+    const actionResultPattern = /\b(built|developed|designed|implemented|optimized|led|improved|created|managed|analyzed|automated|delivered|resolved|increased|reduced|architected|launched|deployed|mentored|achieved|impact|outcome|result)\b/i;
+    const durationPattern = /\b\d{4}\b|years?|months?/i;
+    const experience = lines
+        .filter((line) => durationPattern.test(line) || actionResultPattern.test(line))
+        .slice(0, 12);
     const projects = lines.filter((line) => /project|portfolio|application|platform/i.test(line)).slice(0, 8);
     const education = lines.filter((line) => /bachelor|master|phd|university|college|education/i.test(line)).slice(0, 8);
 
@@ -228,7 +229,19 @@ async function runResumeSkillGapPipeline({ resumeText, jobIds, cacheContext = {}
 
     const combinedJd = await runStep('normalize-skills-jd-and-resume', async () => {
         const merged = aggregateJobSkills(jobs);
-        const resumeSkills = uniqueNormalizedSkills(resumeData.skills || []);
+        const extractedResumeSkills = uniqueNormalizedSkills(resumeData.skills || []);
+        const jdSkillUniverse = uniqueNormalizedSkills([
+            ...(merged.requiredSkills || []),
+            ...(merged.optionalSkills || [])
+        ]);
+        const normalizedResumeText = normalizeToken(cleanedResume || '');
+        const inferredFromResumeText = jdSkillUniverse.filter((skill) =>
+            normalizedResumeText.includes(normalizeSkill(skill))
+        );
+        const resumeSkills = uniqueNormalizedSkills([
+            ...extractedResumeSkills,
+            ...inferredFromResumeText
+        ]);
 
         return {
             resumeSkills,
@@ -299,6 +312,27 @@ async function runResumeSkillGapPipeline({ resumeText, jobIds, cacheContext = {}
                 missingRequired: requiredMatch.missing
             });
 
+                        // compute roleFit using roleFitEngine
+                        let roleFitResult = { roleFit: 0, breakdown: {} };
+                        try {
+                            const roleFitResumeData = {
+                                ...resumeData,
+                                // Ensure role-fit dimensions can read full normalized resume text.
+                                rawText: cleanedResume,
+                                cleanedPreview: clipText(cleanedResume, 1200)
+                            };
+                            roleFitResult = computeRoleFit({
+                                job,
+                                resumeData: roleFitResumeData,
+                                matchedRequired: requiredMatch.matched,
+                                missingRequired: requiredMatch.missing,
+                                matchedOptional: optionalMatch.matched,
+                                missingOptional: optionalMatch.missing
+                            });
+                        } catch (err) {
+                            roleFitResult = { roleFit: 0, breakdown: {} };
+                        }
+
             return {
                 jobId: job.jobId,
                 jobTitle: job.jobTitle,
@@ -310,6 +344,8 @@ async function runResumeSkillGapPipeline({ resumeText, jobIds, cacheContext = {}
                 missingOptionalSkills: optionalMatch.missing,
                 matchScore: scoreBreakdown.score,
                 rankingScore,
+                roleFit: roleFitResult.roleFit,
+                roleFitBreakdown: roleFitResult.breakdown,
                 scoreBreakdown,
                 scoreInterpretation
             };
@@ -342,6 +378,8 @@ async function runResumeSkillGapPipeline({ resumeText, jobIds, cacheContext = {}
         skillGapSummary,
         resumeData,
         jobResults: perJob,
+        readiness: 0,
+        readinessBreakdown: {},
         recommendationsBySection: {
             resumeSummary: [
                 'เริ่มต้นด้วย summary ที่อธิบาย domain และ impact ใน 2-3 บรรทัด',
@@ -360,8 +398,12 @@ async function runResumeSkillGapPipeline({ resumeText, jobIds, cacheContext = {}
                 'แสดงระดับความมั่นใจต่อทักษะหลักอย่างสั้นๆ'
             ]
         },
-        overallScore: perJob.length
-            ? Math.round(perJob.reduce((sum, item) => sum + item.rankingScore, 0) / perJob.length)
+        // overallScore is the primary resume-quality score exposed to the UI.
+        // Keep the job-match average separately so legacy consumers can still
+        // access it without confusing it with READINESS.
+        overallScore: 0,
+        jobMatchAverageScore: perJob.length
+            ? Math.round((perJob.reduce((sum, item) => sum + item.rankingScore, 0) / perJob.length) * 100) / 100
             : 0,
         input,
         aiUsage: {
@@ -374,10 +416,52 @@ async function runResumeSkillGapPipeline({ resumeText, jobIds, cacheContext = {}
         }
     };
 
-    return {
-        pipelineSteps,
-        finalOutput
-    };
+        // compute role-agnostic readiness quality score (0–100)
+        try {
+            const readinessResult = computeReadiness({
+                resumeText: cleanedResume,
+                resumeDetails: finalOutput.resumeDetails,
+                resumeData,
+            });
+            finalOutput.readiness = readinessResult.readiness;
+            finalOutput.readinessBreakdown = readinessResult.breakdown;
+            finalOutput.overallScore = readinessResult.readiness;
+        } catch (err) {
+            finalOutput.readiness = 0;
+            finalOutput.readinessBreakdown = {};
+            finalOutput.overallScore = finalOutput.jobMatchAverageScore || 0;
+        }
+
+        // compute jobMatch for each job using finalOutput.overallScore as readiness baseline
+        try {
+            // Use readiness quality (resume-only) for blending; fall back to overallScore for legacy
+            const readiness = finalOutput.readiness || finalOutput.overallScore || 0;
+            if (Array.isArray(finalOutput.jobResults)) {
+                finalOutput.jobResults = finalOutput.jobResults.map((j) => {
+                    const jm = computeJobMatch(readiness, j.roleFit || 0);
+                    return {
+                        ...j,
+                        jobMatch: jm
+                    };
+                })
+                .sort((a, b) => b.jobMatch - a.jobMatch)
+                .map((item, idx) => ({ ...item, rank: idx + 1 }));
+
+                finalOutput.bestJob = finalOutput.jobResults.length ? {
+                    jobId: finalOutput.jobResults[0].jobId,
+                    jobTitle: finalOutput.jobResults[0].jobTitle,
+                    jobMatch: finalOutput.jobResults[0].jobMatch,
+                    roleFit: finalOutput.jobResults[0].roleFit
+                } : null;
+            }
+        } catch (err) {
+            // silently continue if computeJobMatch fails
+        }
+
+        return {
+                pipelineSteps,
+                finalOutput
+        };
 }
 
 module.exports = {

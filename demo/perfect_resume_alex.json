@@ -1,0 +1,128 @@
+{
+  "resumeName": "Perfect Candidate - Alex C.",
+  "status": "completed",
+  "selectedTemplate": "professional-sidebar",
+  "templateColor": "#0f172a",
+  "headingFont": "Inter",
+  "bodyFont": "Inter",
+  "basicInfo": {
+    "fullName": "Alex Chen",
+    "firstName": "Alex",
+    "lastName": "Chen",
+    "professionalTitle": "Senior Full-Stack Engineer",
+    "email": "alex.c@nexlabs.io",
+    "phone": "+1-415-555-0147",
+    "location": "San Francisco, CA",
+    "futureGoal": "Lead architectural decisions and mentor next-generation engineers to build scalable, high-impact systems",
+    "profilePicture": "https://i.pravatar.cc/256?img=33",
+    "photoFrameShape": "circle",
+    "socialProfiles": [
+      { "platform": "linkedin", "username": "alexchen-fullstack" },
+      { "platform": "github", "username": "alex-chen-engineering" },
+      { "platform": "portfolio", "username": "alexchen.dev" }
+    ]
+  },
+  "education": {
+    "university": "Stanford University",
+    "degree": "Bachelor of Science",
+    "major": "Computer Science",
+    "graduationYear": "2016",
+    "gpax": "3.85",
+    "coursework": ["Advanced Algorithms", "Distributed Systems", "Software Engineering", "Machine Learning"],
+    "additionalEntries": [
+      {
+        "university": "Stanford University",
+        "degree": "Master of Science",
+        "major": "Computer Science (Systems)",
+        "graduationYear": "2018",
+        "gpax": "3.92",
+        "coursework": ["Cloud Computing", "Database Systems", "Advanced Networking", "Scalable Architecture"]
+      }
+    ]
+  },
+  "professionalSummary": {
+    "role": "Senior Full-Stack Engineer",
+    "experience": "7+ years",
+    "skills": [
+      "React","Node.js","TypeScript","SQL","Docker","Next.js","PostgreSQL","Redis","AWS","GraphQL","TailwindCSS","Firebase","CI/CD","Prisma","tRPC","Python","Go","Kubernetes","System Design","Team Leadership"
+    ],
+    "goal": "Lead architectural initiatives and mentor high-performing teams",
+    "description": "Results-driven senior full-stack engineer with proven expertise in designing and implementing scalable cloud-native systems. Demonstrated ability to lead cross-functional teams, mentor junior engineers, and deliver transformative solutions that drive business value across React, Node.js, TypeScript, SQL, Docker, AWS, PostgreSQL, Redis, CI/CD, GraphQL, Next.js, TailwindCSS, Firebase, Prisma, and tRPC platforms.",
+    "aiGenerated": true,
+    "aiGeneratedAt": "2023-01-01T00:00:00.000Z",
+    "summaryQualityScore": 1.0,
+    "summaryValidatedAt": "2023-01-01T00:00:00.000Z"
+  },
+  "experiences": [
+    {
+      "aiPolished": true,
+      "starQualityScore": 1.0,
+      "starValidatedAt": "2023-01-01T00:00:00.000Z",
+      "id": "exp-1",
+      "type": "work",
+      "employmentType": "full-time",
+      "title": "Senior Full-Stack Engineer",
+      "organization": "TechCorp AI",
+      "role": "Technical Lead - Backend Infrastructure",
+      "startDate": "2022-01",
+      "endDate": "Present",
+      "situation": "Inherited legacy microservices architecture running on-premise with 50+ services experiencing 40% downtime annually and 6-month deployment cycles.",
+      "task": "Lead a full-stack modernization program, restore reliability, and create a repeatable delivery model for 8 engineers while maintaining business continuity for 15 product teams.",
+      "action": "Led comprehensive cloud migration strategy to AWS, redesigned CI/CD pipeline using Kubernetes, implemented infrastructure-as-code practices, created ADRs, and mentored 4 junior engineers through code reviews and pair programming.",
+      "result": "Reduced downtime to 99.95% SLA from 60% availability, decreased deployment time from 6 months to 15 minutes, saved $2.4M annually, increased team velocity KPI by 180%, promoted 2 junior engineers, and achieved ISO 27001 compliance for 50+ services.",
+      "skills": ["React","Node.js","TypeScript","SQL","Docker","AWS","Kubernetes","CI/CD","Python","Go"]
+    },
+    {
+      "aiPolished": true,
+      "starQualityScore": 1.0,
+      "starValidatedAt": "2023-01-01T00:00:00.000Z",
+      "id": "exp-2",
+      "type": "project",
+      "projectUrl": "https://github.com/alex-chen-engineering/realtime-analytics-platform",
+      "title": "Real-time Analytics Platform",
+      "organization": "TechCorp AI",
+      "role": "Tech Lead - Full Stack",
+      "startDate": "2021-06",
+      "endDate": "2022-01",
+      "situation": "Executive stakeholders needed real-time insights from 500M+ daily events, but the existing batch system took 24 hours to produce reports.",
+      "task": "Architect and ship an end-to-end full-stack analytics platform that reduced reporting latency while supporting 15 business units and audit requirements.",
+      "action": "Built a Kafka, Spark Streaming, and ClickHouse pipeline, designed a React dashboard with WebSocket updates, implemented event sourcing, and ran a 6-week training program.",
+      "result": "Reduced report generation from 24 hours to 30 seconds for a 2,880x improvement, processed 500M+ events daily with 99.99% accuracy, grew adoption to 200+ daily active users across 15 business units, earned a 4.8/5 stakeholder rating, generated $1.2M in new revenue, and had zero data loss incidents over 8+ months.",
+      "skills": ["React","Node.js","TypeScript","Next.js","GraphQL","TailwindCSS","PostgreSQL","AWS"]
+    },
+    {
+      "aiPolished": true,
+      "starQualityScore": 1.0,
+      "starValidatedAt": "2023-01-01T00:00:00.000Z",
+      "id": "exp-3",
+      "type": "work",
+      "employmentType": "full-time",
+      "title": "Full-Stack Engineer",
+      "organization": "FinTech Innovations",
+      "role": "Engineering Team Member",
+      "startDate": "2018-03",
+      "endDate": "2022-01",
+      "situation": "Payment processing experienced regular incidents during peak hours, causing customers to abandon transactions at 5,000 transactions/second and 95% CPU utilization.",
+      "task": "Improve payment reliability, reduce latency, and protect peak-season revenue by addressing database and service bottlenecks across the full stack.",
+      "action": "Identified connection-pooling bottlenecks, implemented Redis caching, optimized N+1 SQL queries, introduced circuit breakers, and documented on-call runbooks.",
+      "result": "Increased throughput from 5,000 to 50,000 transactions/second for a 10x improvement, reduced peak CPU utilization from 95% to 45%, decreased P99 latency from 800ms to 120ms, improved reliability KPI by preventing an estimated $15M in lost revenue, and reduced MTTR from 45 minutes to 8 minutes.",
+      "skills": ["Node.js","SQL","PostgreSQL","Redis","Docker","Prisma","Performance Optimization"]
+    }
+  ],
+  "certifications": [
+    { "name": "AWS Certified Solutions Architect - Professional", "issuer": "Amazon Web Services", "year": "2022" },
+    { "name": "AWS Certified DevOps Engineer - Professional", "issuer": "Amazon Web Services", "year": "2021" },
+    { "name": "Kubernetes Application Developer (CKAD)", "issuer": "Linux Foundation", "year": "2021" }
+  ],
+  "languages": [
+    { "name": "English", "level": "Native" },
+    { "name": "Mandarin Chinese", "level": "Fluent" },
+    { "name": "Spanish", "level": "Intermediate" }
+  ],
+  "awards": [
+    { "title": "Engineering Excellence Award", "issuer": "TechCorp AI", "year": "2023" },
+    { "title": "Innovation Impact Award", "issuer": "TechCorp AI", "year": "2022" },
+    { "title": "Best Mentoring Program", "issuer": "FinTech Innovations", "year": "2020" }
+  ],
+  "interests": ["Distributed Systems", "Mentorship", "Developer Experience", "Cloud Architecture"]
+}
